@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Каллиграфия — тренажёр иероглифов</title>
+
+    <!-- PWA: установка на Android и iPhone -->
+    <meta name="theme-color" content="#1a1512">
+    <meta name="description" content="Тренажёр китайской каллиграфии с порядком черт. Устанавливается на Android и iPhone, работает без интернета.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Каллиграфия">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="icons/favicon.png">
+
+    <!-- Локальная копия библиотеки: приложение работает без интернета -->
+    <script src="vendor/hanzi-writer.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #1a1512;
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Georgia', 'Times New Roman', serif;
+            padding: calc(0.4rem + env(safe-area-inset-top)) calc(0.4rem + env(safe-area-inset-right)) calc(0.4rem + env(safe-area-inset-bottom)) calc(0.4rem + env(safe-area-inset-left));
+            touch-action: none;
+        }
+        html {
+            height: -webkit-fill-available;
+        }
+
+        .app {
+            background: #f5efe6;
+            background-image: radial-gradient(circle at 30% 20%, #fcf8f2 0%, #ece3d5 100%);
+            padding: 0.6rem 0.6rem calc(0.8rem + env(safe-area-inset-bottom));
+            border-radius: 2rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 0 3px #c4b5a0 inset;
+            width: 100%;
+            max-width: 520px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            position: relative;
+        }
+
+        .thumbnails {
+            display: flex;
+            gap: 0.2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            background: rgba(255, 248, 240, 0.5);
+            padding: 0.25rem 0.4rem;
+            border-radius: 1.2rem;
+            border: 1px solid #d6c8b4;
+            min-height: 2rem;
+            align-items: center;
+        }
+        .thumb {
+            font-size: 1.1rem;
+            font-family: 'Georgia', serif;
+            color: #6a5f55;
+            padding: 0.05rem 0.25rem;
+            border-radius: 0.3rem;
+            cursor: pointer;
+            transition: all 0.15s;
+            opacity: 0.4;
+            line-height: 1.3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .thumb.active {
+            opacity: 1;
+            color: #3d3228;
+            background: rgba(212, 168, 64, 0.2);
+            transform: scale(1.08);
+        }
+        .thumb.playing {
+            animation: pulse 0.5s ease 3;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.2);
+                color: #d4a840;
+            }
+        }
+        .thumb .num {
+            font-size: 0.4rem;
+            color: #b8a898;
+            line-height: 1;
+            margin-top: -1px;
+        }
+        .thumb .char {
+            line-height: 1.2;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 0.4rem;
+            background: rgba(255, 248, 240, 0.6);
+            padding: 0.3rem 0.5rem;
+            border-radius: 1.5rem;
+            border: 2px solid #d6c8b4;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.04);
+        }
+        .input-row input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 1rem;
+            font-family: 'Georgia', serif;
+            color: #3d3228;
+            padding: 0.2rem 0.4rem;
+            min-width: 0;
+            letter-spacing: 1px;
+        }
+        .input-row input::placeholder {
+            color: #b8a898;
+            font-style: italic;
+            font-size: 0.85rem;
+        }
+        .input-row button {
+            background: #d6c8b4;
+            border: none;
+            border-radius: 1.2rem;
+            padding: 0.25rem 0.9rem;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #3d3228;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #b8a898;
+            transition: all 0.08s ease;
+            font-family: 'Georgia', serif;
+            white-space: nowrap;
+        }
+        .input-row button:active {
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+
+        .writer-wrap {
+            background: #fcf8f0;
+            border-radius: 1.5rem;
+            box-shadow: 0 6px 0 #c4b5a0, 0 12px 30px rgba(0, 0, 0, 0.12);
+            padding: 0.4rem;
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1/1;
+            overflow: hidden;
+            transition: transform 0.1s;
+        }
+        .writer-wrap.shake {
+            animation: shake 0.4s cubic-bezier(.36, .07, .19, .97) both;
+        }
+        @keyframes shake {
+            10%,
+            90% {
+                transform: translate3d(-2px, 0, 0);
+            }
+            20%,
+            80% {
+                transform: translate3d(4px, 0, 0);
+            }
+            30%,
+            50%,
+            70% {
+                transform: translate3d(-6px, 0, 0);
+            }
+            40%,
+            60% {
+                transform: translate3d(6px, 0, 0);
+            }
+        }
+        #hw {
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+            position: relative;
+        }
+        #hw svg {
+            width: 100% !important;
+            height: 100% !important;
+            display: block;
+        }
+
+        /* Свободная обводка пальцем поверх анимации */
+        .draw-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            pointer-events: auto;
+            border-radius: 1rem;
+            cursor: crosshair;
+        }
+        .draw-overlay.quiz-mode {
+            pointer-events: none;   /* в режиме проверки касания получает HanziWriter */
+        }
+        .draw-overlay canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+            display: block;
+            touch-action: none;
+        }
+        /* Слабый образец иероглифа для свободного рисования */
+        .ghost-char {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
+            font-size: 60%;
+            color: rgba(26, 26, 26, 0.10);
+            pointer-events: none;
+            z-index: 5;
+        }
+        body.mode-quiz .ghost-char {
+            display: none;
+        }
+
+        /* Переключатель режима: самому / проверка черт */
+        .mode-row {
+            display: flex;
+            gap: 0.3rem;
+            background: rgba(255, 248, 240, 0.55);
+            padding: 0.2rem;
+            border-radius: 1.1rem;
+            border: 1px solid #d6c8b4;
+        }
+        .mode-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            border-radius: 0.85rem;
+            padding: 0.32rem 0.2rem;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #6a5f55;
+            font-family: 'Georgia', serif;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+        .mode-btn.active {
+            background: #d4b89a;
+            color: #3d3228;
+            box-shadow: 0 2px 0 #b09072;
+        }
+        .mode-quiz .progress {
+            display: none;  /* полоска прогресса нужна только при проверке черт */
+        }
+
+        .info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.05rem 0.3rem;
+            gap: 0.3rem;
+            flex-wrap: wrap;
+        }
+        .info .label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #4a3f35;
+            opacity: 0.7;
+            font-style: italic;
+        }
+        .info .status {
+            font-size: 0.65rem;
+            padding: 0.1rem 0.5rem;
+            border-radius: 1rem;
+            background: #d6c8b4;
+            color: #3d3228;
+            font-weight: 600;
+        }
+        .info .status.error {
+            background: #e8b4b4;
+            color: #5a1a1a;
+        }
+
+        .progress {
+            width: 100%;
+            height: 4px;
+            background: #ddd0c0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #8a7a6a;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .hint {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #7a6f65;
+            font-style: italic;
+            min-height: 1em;
+            font-family: 'Georgia', serif;
+        }
+
+        .settings {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+            background: rgba(255, 248, 240, 0.4);
+            padding: 0.25rem 0.5rem;
+            border-radius: 1.2rem;
+            border: 1px solid #d6c8b4;
+        }
+        .settings label {
+            font-size: 0.65rem;
+            color: #6a5f55;
+            display: flex;
+            align-items: center;
+            gap: 0.2rem;
+            font-weight: 600;
+        }
+        .settings input[type="range"] {
+            width: 55px;
+            accent-color: #b8a898;
+            background: #d6c8b4;
+            border-radius: 10px;
+            height: 3px;
+        }
+        .settings span {
+            font-size: 0.65rem;
+            color: #3d3228;
+            min-width: 24px;
+            font-weight: 700;
+        }
+        .settings .std-btn {
+            margin-left: auto;
+            background: #d6c8b4;
+            border: none;
+            border-radius: 0.8rem;
+            padding: 0.22rem 0.5rem;
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: #3d3228;
+            box-shadow: 0 2px 0 #b8a898;
+            cursor: pointer;
+            font-family: 'Georgia', serif;
+            white-space: nowrap;
+        }
+        .settings .std-btn:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+        }
+        .controls .btn {
+            flex: 1;
+            min-width: 42px;
+            background: #d6c8b4;
+            border: none;
+            border-radius: 0.9rem;
+            padding: 0.4rem 0.15rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #3d3228;
+            box-shadow: 0 3px 0 #b8a898;
+            cursor: pointer;
+            transition: all 0.08s ease;
+            font-family: 'Georgia', serif;
+            text-align: center;
+        }
+        .controls .btn:active {
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+        .controls .btn-primary {
+            background: #d4b89a;
+            box-shadow: 0 3px 0 #b09072;
+        }
+        .controls .btn-speak {
+            background: #c4b8d8;
+            box-shadow: 0 3px 0 #a090b8;
+        }
+        .controls .btn-all {
+            background: #8fb88a;
+            color: #1f2a1c;
+            box-shadow: 0 3px 0 #5f7a5a;
+        }
+        .controls .btn-stop {
+            background: #e8b4b4;
+            color: #5a1a1a;
+            box-shadow: 0 3px 0 #c08080;
+        }
+
+        .float-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.5);
+            font-size: clamp(1.2rem, 4vw, 1.8rem);
+            font-weight: 800;
+            color: #d4a840;
+            text-shadow: 0 2px 20px rgba(0, 0, 0, 0.15);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 100;
+            white-space: nowrap;
+            font-family: 'Georgia', serif;
+        }
+        .float-text.show {
+            animation: floatUp 1s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+            }
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -60%) scale(1.2);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -100%) scale(1);
+            }
+        }
+
+        /* ============================================================
+           ВЕРХНЯЯ ПАНЕЛЬ И ВСТРОЕННАЯ ИНСТРУКЦИЯ
+           ============================================================ */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            padding: 0 0.25rem;
+        }
+        .topbar .brand {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #4a3f35;
+            letter-spacing: 0.3px;
+        }
+        .top-btn {
+            background: #d6c8b4;
+            border: none;
+            border-radius: 1rem;
+            padding: 0.28rem 0.65rem;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #3d3228;
+            box-shadow: 0 2px 0 #b8a898;
+            cursor: pointer;
+            font-family: 'Georgia', serif;
+            white-space: nowrap;
+        }
+        .top-btn:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(20, 15, 12, 0.78);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: calc(0.8rem + env(safe-area-inset-top)) 0.8rem calc(0.8rem + env(safe-area-inset-bottom));
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal {
+            background: #f5efe6;
+            background-image: radial-gradient(circle at 30% 10%, #fcf8f2 0%, #ece3d5 100%);
+            border: 3px solid #c4b5a0;
+            border-radius: 1.4rem;
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+            width: 100%;
+            max-width: 520px;
+            max-height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            /* Разрешаем прокрутку текста внутри модального окна на телефоне */
+            touch-action: pan-y;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.7rem 0.9rem 0.5rem;
+            border-bottom: 1px solid #d6c8b4;
+        }
+        .modal-head h2 {
+            font-size: 1rem;
+            color: #3d3228;
+        }
+        .modal-close {
+            background: #d6c8b4;
+            border: none;
+            border-radius: 0.8rem;
+            width: 2rem;
+            height: 2rem;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #3d3228;
+            cursor: pointer;
+            font-family: 'Georgia', serif;
+        }
+        .modal-tabs {
+            display: flex;
+            gap: 0.25rem;
+            padding: 0.45rem 0.6rem;
+            border-bottom: 1px solid #d6c8b4;
+            flex-wrap: wrap;
+        }
+        .tab {
+            flex: 1;
+            min-width: 70px;
+            background: rgba(214, 200, 180, 0.45);
+            border: none;
+            border-radius: 0.75rem;
+            padding: 0.35rem 0.2rem;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #5a4f44;
+            cursor: pointer;
+            font-family: 'Georgia', serif;
+        }
+        .tab.active {
+            background: #8a7a6a;
+            color: #fff8ee;
+            box-shadow: 0 2px 0 #5f5245;
+        }
+        .modal-body {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+            padding: 0.75rem 1rem;
+            font-size: 0.82rem;
+            line-height: 1.5;
+            color: #3d3228;
+            flex: 1;
+        }
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+        .modal-body h3 {
+            font-size: 0.9rem;
+            margin: 0.8rem 0 0.35rem;
+            color: #2f261e;
+        }
+        .modal-body h3:first-child {
+            margin-top: 0;
+        }
+        .modal-body p {
+            margin: 0 0 0.5rem;
+        }
+        .modal-body ol,
+        .modal-body ul {
+            margin: 0 0 0.7rem;
+            padding-left: 1.25rem;
+        }
+        .modal-body li {
+            margin-bottom: 0.35rem;
+        }
+        .modal-body b {
+            color: #2a2018;
+        }
+        .modal-body code {
+            background: #e6dac9;
+            padding: 0.05rem 0.3rem;
+            border-radius: 0.3rem;
+            font-size: 0.78rem;
+            word-break: break-all;
+        }
+        .note {
+            background: rgba(212, 184, 154, 0.32);
+            border-left: 3px solid #b09072;
+            border-radius: 0.4rem;
+            padding: 0.5rem 0.65rem;
+            margin: 0.6rem 0;
+            font-size: 0.78rem;
+        }
+        .btn-list {
+            list-style: none;
+            padding-left: 0 !important;
+        }
+        .btn-list li {
+            padding: 0.3rem 0;
+            border-bottom: 1px dashed #d6c8b4;
+        }
+        .btn-list li:last-child {
+            border-bottom: none;
+        }
+        .modal-foot {
+            padding: 0.55rem 0.9rem calc(0.65rem + env(safe-area-inset-bottom));
+            border-top: 1px solid #d6c8b4;
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        .modal-foot > div {
+            width: 100%;
+        }
+        .install-btn {
+            width: 100%;
+            background: #8fb88a;
+            color: #1f2a1c;
+            border: none;
+            border-radius: 0.9rem;
+            padding: 0.55rem 0.4rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            font-family: 'Georgia', serif;
+            box-shadow: 0 3px 0 #5f7a5a;
+            cursor: pointer;
+        }
+        .install-btn:active {
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+        .install-status {
+            font-size: 0.72rem;
+            color: #6a5f55;
+            text-align: center;
+            margin: 0 0 0.45rem;
+            min-height: 0.9em;
+        }
+
+        @media (max-width: 400px) {
+            .app {
+                padding: 0.4rem;
+            }
+            .input-row input {
+                font-size: 0.85rem;
+            }
+            .input-row button {
+                padding: 0.2rem 0.6rem;
+                font-size: 0.75rem;
+            }
+            .controls .btn {
+                font-size: 0.6rem;
+                padding: 0.35rem 0.1rem;
+                min-width: 35px;
+            }
+            .settings input[type="range"] {
+                width: 40px;
+            }
+            .thumb {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body class="mode-free">
+
+    <div class="app">
+        <div class="topbar">
+            <span class="brand">🖌️ Каллиграфия</span>
+            <button class="top-btn" id="helpBtn" type="button">ℹ️ инструкция</button>
+        </div>
+
+        <div class="thumbnails" id="thumbs"></div>
+
+        <div class="input-row">
+            <input type="text" id="input" placeholder="Введите иероглифы" value="" maxlength="30">
+            <button id="renderBtn">✍️</button>
+        </div>
+
+        <div class="mode-row">
+            <button class="mode-btn active" id="modeFreeBtn" type="button">✍️ рисовать самому</button>
+            <button class="mode-btn" id="modeQuizBtn" type="button">✅ проверка черт</button>
+        </div>
+
+        <div class="writer-wrap" id="wrap">
+            <div id="hw"></div>
+            <div class="ghost-char" id="ghostChar"></div>
+            <div class="draw-overlay" id="overlay"><canvas id="drawCanvas"></canvas></div>
+            <div class="float-text" id="float"></div>
+        </div>
+
+        <div class="info">
+            <span class="label" id="label">⏳ загрузка...</span>
+            <span class="status" id="status">✍️</span>
+        </div>
+
+        <div class="progress"><div class="progress-fill" id="progress"></div></div>
+
+        <div class="hint" id="hint">✍️ Смотрите анимацию и рисуйте пальцем</div>
+
+        <div class="settings">
+            <label>⏱️ <input type="range" id="speed" min="200" max="1500" value="600"><span id="speedVal">600</span></label>
+            <label>✏️ <input type="range" id="thickness" min="1.5" max="10" step="0.5" value="4"><span id="thicknessVal">4%</span></label>
+            <button class="std-btn" id="stdBtn" type="button" title="Толщина по размеру иероглифа">по размеру</button>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="animBtn">▶️ анимация</button>
+            <button class="btn btn-all" id="allBtn">🎬 все</button>
+            <button class="btn" id="resetBtn">⟲ сброс</button>
+            <button class="btn btn-primary" id="nextBtn">⏭️ дальше</button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         ВСТРОЕННАЯ ИНСТРУКЦИЯ (открывается кнопкой «ℹ️ инструкция»)
+         ============================================================ -->
+    <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+        <div class="modal">
+            <div class="modal-head">
+                <h2 id="helpTitle">📖 Инструкция</h2>
+                <button class="modal-close" id="closeHelpBtn" type="button" aria-label="Закрыть">✕</button>
+            </div>
+
+            <div class="modal-tabs">
+                <button class="tab active" data-tab="usage" type="button">✍️ Как пользоваться</button>
+                <button class="tab" data-tab="android" type="button">🤖 Android</button>
+                <button class="tab" data-tab="privacy" type="button">🔒 Конфиденциальность</button>
+                <button class="tab" data-tab="offline" type="button">📴 Офлайн / помочь</button>
+            </div>
+
+            <div class="modal-body" id="helpBody">
+                <div class="tab-panel active" id="tab-usage">
+                    <h3>Что делает приложение</h3>
+                    <p>Тренажёр учит писать китайские иероглифы <b>в правильном порядке черт</b>. Вы сами рисуете черты пальцем, следуя анимации; можно также попросить приложение проверить каждую вашу черту.</p>
+                    <h3>Как начать</h3>
+                    <ol>
+                        <li>В поле «Введите иероглифы» наберите, например, <code>人永和</code> (можно вставить из буфера обмена).</li>
+                        <li>Нажмите <b>✍️</b> (или клавишу Enter).</li>
+                        <li>Нажмите <b>▶️ анимация</b>, чтобы увидеть порядок и направление черт.</li>
+                        <li>Рисуйте черты пальцем прямо по экрану, ведите линию в том же порядке и направлении, как в анимации. Вашые линии остаются на экране — вы визуально проверяете, совпадает ли их порядок с иероглифом.</li>
+                        <li>Когда все черты пройдены, нажмите <b>⏭️ дальше</b> для следующего иероглифа.</li>
+                    </ol>
+                    <h3>Режимы</h3>
+                    <ul class="btn-list">
+                        <li><b>✍️ рисовать самому</b> — <b>основный режим</b>: сами рисуете черты пальцем поверх слабого образа иероглифа. Какую площадь займут ваши линии, вы видите сразу.</li>
+                        <li><b>✅ проверка черт</b> — <b>дополнительная функция</b>: приложение проверяет каждую вашу черту на соответствие (верно — звук и зелёный отсчёт, ошибка — красная подсказка, после ошибки автоматически появляется верное направление).</li>
+                    </ul>
+                    <h3>Кнопки</h3>
+                    <ul class="btn-list">
+                        <li><b>▶️ анимация</b> — показать порядок черт текущего иероглифа и озвучить его.</li>
+                        <li><b>🎬 все</b> — показать анимацию всех введённых иероглифов подряд; повторное нажатие останавливает.</li>
+                        <li><b>⟲ сброс</b> — очистить ваши линии и начать иероглиф заново.</li>
+                        <li><b>⏭️ дальше</b> — перейти к следующему иероглифу (по кругу).</li>
+                        <li>Верхние миниатюры — быстрый переход к любому иероглифу из списка.</li>
+                    </ul>
+                    <h3>Настройки</h3>
+                    <ul>
+                        <li><b>⏱️ скорость</b> — пауза между чертами в анимации (200–1500 мс).</li>
+                        <li><b>✏️ толщина</b> — толщина вашей линии в процентах от размера иероглифа (1,5–10%): линия остаётся в одинаковых пропорциях на любом экране. Кнопка <b>«по размеру»</b> сбрасывает значение к стандарту — 4% (стандартный размер, по размеру иероглифа).</li>
+                    </ul>
+                    <div class="note">Подсказка: чтобы рисование было точнее, держите телефон вертикально и ведите линию от начала черты к её концу, как в анимации.</div>
+                </div>
+
+                <div class="tab-panel" id="tab-android">
+                    <h3>Установка на Android (Chrome / Edge)</h3>
+                    <ol>
+                        <li>Откройте приложение в <b>Chrome</b> по ссылке:<br><code>https://meledych2222-pixel.github.io/Hanzi/</code></li>
+                        <li>Дождитесь полной загрузки страницы (нужен интернет при первом открытии).</li>
+                        <li>Нажмите меню <b>⋮</b> в правом верхнем углу браузера.</li>
+                        <li>Выберите <b>«Установить приложение»</b> (на некоторых версиях — «Добавить на главный экран» → «Установить»).</li>
+                        <li>Подтвердите <b>«Установить»</b>. Иконка «Каллиграфия» появится на главном экране и в меню приложений.</li>
+                    </ol>
+                    <p>Также Chrome может сам показать баннер «Установить приложение». Если кнопка появилась — нажмите <b>«📲 Установить приложение»</b> внизу этого окна.</p>
+                    <div class="note">Приложение открывается без адресной строки, на весь экран, и работает офлайн. Для обновления просто откройте его с интернетом.</div>
+                    <h3>Если пункт «Установить» не появляется</h3>
+                    <ul>
+                        <li>Проверьте, что сайт открыт по <b>https://</b>, а не через локальный файл.</li>
+                        <li>Убедитесь, что в браузере не включён режим инкогнито.</li>
+                        <li>Проверьте запреты установки в настройках Chrome: «Настройки → Сайты → Дополнительные настройки сайтов → Установка приложений».</li>
+                        <li>Обновите страницу и подождите 2–3 секунды, пока зарегистрируется офлайн-режим.</li>
+                    </ul>
+                </div>
+
+                <div class="tab-panel" id="tab-privacy">
+                    <h3>🔒 Соглашение о обработке персональных данных</h3>
+                    <p>Это приложение («Каллиграфия») — обучающая программа для письма китайских иероглифов. Оно <b>не собирает и не передает</b> ваши персональные данные на серверы разработчика.</p>
+                    <h3>Какие данные используются локально</h3>
+                    <ul>
+                        <li><b>Введённые иероглифы</b> — обрабатываются только внутри приложения на устройстве.</li>
+                        <li><b>Кэш данных</b> — данные о чертах иероглифов могут быть сохранены в кэше устройства для работы без интернета.</li>
+                        <li><b>Нет отправки</b> — ни введённые иероглифы, ни любые данные с устройства не отправляются разработчику.</li>
+                    </ul>
+                    <h3>Реклама (HUAWEI Ads)</h3>
+                    <p>В приложение встроена реклама HUAWEI (Banner). Рекламный сервис может использовать обычные для рекламных служб данные:</p>
+                    <ul>
+                        <li>технические характеристики устройства (модель, версия ОС, идентификаторы рекламных кодов);</li>
+                        <li>обезличенные данные об использовании приложения для показа релевантной рекламы;</li>
+                        <li>данные о сетевом соединении (тип сети) для загрузки рекламного контента.</li>
+                    </ul>
+                    <p>Эти данные обрабатываются рекламным сервисом HUAWEI (Petal Ads) в соответствии с его политикой конфиденциальности.<br>Политика конфиденциальности HUAWEI Ads: <code>https://developer.huawei.com/consumer/en/doc/HMSCore-Guides/privacy-policy-0000001050906855</code></p>
+                    <h3>Сохранение данных</h3>
+                    <ul>
+                        <li>Прогресс обучения <b>не сохраняется</b> — приложение не хранит ваш прогресс между сессиями.</li>
+                        <li>Если вы хотите удалить все данные, приложение можно удалить с устройства.</li>
+                    </ul>
+                    <h3>Контакты</h3>
+                    <p>По вопросам обработки персональных данных обращайтесь к разработчику приложения по адресу, указанному в карточке приложения в магазине.</p>
+                    <div class="note">Последняя редакция: 30 декабря 2026 г.</div>
+                </div>
+                <div class="tab-panel" id="tab-offline">
+                    <h3>Работа без интернета</h3>
+                    <ul>
+                        <li>При первом открытии с интернетом браузер сохраняет само приложение, иконки, библиотеку и кэш подгруженных иероглифов.</li>
+                        <li>Далее приложение открывается и работает без сети; каждый новый иероглиф один раз подгружается из интернета и после этого тоже сохраняется.</li>
+                        <li>Совет: перед поездкой откройте нужные иероглифы онлайн, чтобы они гарантированно были в кэше.</li>
+                    </ul>
+                    <h3>Частые вопросы</h3>
+                    <ul>
+                        <li><b>«Нет данных / Hanzi Writer не поддерживает этот иероглиф»</b> — для некоторых редких знаков нет данных о чертах в базе Hanzi Writer; попробуйте другой иероглиф.</li>
+                        <li><b>Нет звука</b> — проверьте режим «Без звука» и громкость; озвучка работает через системный синтезатор речи с голосом <code>zh-CN</code>.</li>
+                        <li><b>Не обновилась иконка или старая версия</b> — закройте приложение и откройте сайт в браузере, обновите страницу (на Android: «Настройки → Приложения → Каллиграфия → Очистить кэш»), затем установите заново.</li>
+                        <li><b>Сброс прогресса</b> — приложение не сохраняет прогресс; «⟲ сброс» очищает текущий иероглиф.</li>
+                    </ul>
+                    <div class="note">Ссылка на проект: <code>https://github.com/meledych2222-pixel/Hanzi</code><br>Полная инструкция также находится в файле <code>README.md</code> репозитория.</div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <div>
+                    <div class="install-status">
+                        <div class="note">Это APK-приложение: установите файл <code>.apk</code> на устройство Android (разрешите установку из неизвестных источников в настройках).</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // ОСНОВНАЯ ЛОГИКА
+        // ============================================================
+        const DEFAULT_THICKNESS_PCT = 4;   // стандарт: 4% от размера иероглифа
+        let mode = 'free';                 // 'free' — рисуем сами, 'quiz' — проверка библиотекой
+        let chars = [];
+        let idx = 0;
+        let writer = null;
+        let animating = false;
+        let done = 0;
+        let total = 0;
+        let ready = false;
+        let playingAll = false;
+        let loadSeq = 0;          // защита от устаревших асинхронных колбэков
+        let lastSize = 0;
+        let audioCtx = null;
+        let zhVoice = null;
+        let drawCtx = null;
+        let drawing = false;
+
+        const $ = id => document.getElementById(id);
+        const hw = $('hw');
+        const overlay = $('overlay');
+        const drawCanvas = $('drawCanvas');
+        const input = $('input');
+        const renderBtn = $('renderBtn');
+        const label = $('label');
+        const status = $('status');
+        const hint = $('hint');
+        const progress = $('progress');
+        const float = $('float');
+        const thumbs = $('thumbs');
+        const speed = $('speed');
+        const speedVal = $('speedVal');
+        const thickness = $('thickness');
+        const thicknessVal = $('thicknessVal');
+        const stdBtn = $('stdBtn');
+        const modeFreeBtn = $('modeFreeBtn');
+        const modeQuizBtn = $('modeQuizBtn');
+        const animBtn = $('animBtn');
+                const allBtn = $('allBtn');
+        const resetBtn = $('resetBtn');
+        const nextBtn = $('nextBtn');
+        const wrap = $('wrap');
+        const ghostChar = $('ghostChar');
+
+        // ============================================================
+        // РИСОВАНИЕ САМИМ СОБОЙ (основной режим)
+        // ============================================================
+        function charSize() {
+            return Math.max(150, Math.min(hw.clientWidth, hw.clientHeight));
+        }
+
+        // Толщина линии в процентах от размера иероглифа
+        function strokePx() {
+            return charSize() * ((parseFloat(thickness.value) || DEFAULT_THICKNESS_PCT) / 100);
+        }
+        // Тот же процент в координатах HanziWriter (1024 единицы на иероглиф)
+        function quizStrokeWidth() {
+            const pct = parseFloat(thickness.value) || DEFAULT_THICKNESS_PCT;
+            return Math.max(4, Math.min(120, Math.round(pct * 10.24)));
+        }
+
+        function initDraw() {
+            const rect = overlay.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            drawCanvas.width = Math.round(rect.width * dpr);
+            drawCanvas.height = Math.round(rect.height * dpr);
+            drawCanvas.style.width = rect.width + 'px';
+            drawCanvas.style.height = rect.height + 'px';
+            drawCtx = drawCanvas.getContext('2d');
+            drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawCtx.lineCap = 'round';
+            drawCtx.lineJoin = 'round';
+            drawCtx.strokeStyle = '#2563eb';
+            drawCtx.shadowColor = 'rgba(37, 99, 235, 0.22)';
+            drawCtx.shadowBlur = 3;
+        }
+
+        function clearDraw() {
+            if (drawCtx) {
+                drawCtx.clearRect(0, 0, drawCanvas.clientWidth, drawCanvas.clientHeight);
+            }
+        }
+
+        function getPos(e) {
+            const rect = drawCanvas.getBoundingClientRect();
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        function startDraw(e) {
+            if (mode !== 'free') return;
+            e.preventDefault();
+            try { drawCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+            drawing = true;
+            if (!drawCtx) initDraw();
+            const p = getPos(e);
+            drawCtx.lineWidth = strokePx();
+            drawCtx.beginPath();
+            drawCtx.moveTo(p.x, p.y);
+            drawCtx.lineTo(p.x + 0.01, p.y + 0.01); // точка при коротком касании
+            drawCtx.stroke();
+            drawCtx.beginPath();
+            drawCtx.moveTo(p.x, p.y);
+        }
+
+        function moveDraw(e) {
+            if (!drawing || mode !== 'free') return;
+            e.preventDefault();
+            if (!drawCtx) initDraw();
+            const p = getPos(e);
+            drawCtx.lineWidth = strokePx();
+            drawCtx.lineTo(p.x, p.y);
+            drawCtx.stroke();
+            drawCtx.beginPath();
+            drawCtx.moveTo(p.x, p.y);
+        }
+
+        function endDraw() {
+            drawing = false;
+        }
+
+        drawCanvas.addEventListener('pointerdown', startDraw);
+        drawCanvas.addEventListener('pointermove', moveDraw);
+        drawCanvas.addEventListener('pointerup', endDraw);
+        drawCanvas.addEventListener('pointercancel', endDraw);
+        drawCanvas.addEventListener('lostpointercapture', endDraw);
+
+        // ============================================================
+        // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+        // ============================================================
+        function showFloat(text) {
+            float.textContent = text;
+            float.classList.remove('show');
+            void float.offsetWidth;
+            float.classList.add('show');
+        }
+
+        function loadVoices() {
+            if (!window.speechSynthesis) return;
+            const voices = window.speechSynthesis.getVoices() || [];
+            zhVoice = voices.find(v => /^zh[-_]?CN/i.test(v.lang)) ||
+                      voices.find(v => /^zh/i.test(v.lang)) || null;
+        }
+        if (window.speechSynthesis) {
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function speak(ch) { /* APK build: озвучка отключена */ }
+
+        function playSound(type) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const ctx = audioCtx;
+                if (ctx.state === 'suspended') ctx.resume();
+                const now = ctx.currentTime;
+                if (type === 'ok') {
+                    const o = ctx.createOscillator(),
+                        g = ctx.createGain();
+                    o.connect(g);
+                    g.connect(ctx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(523, now);
+                    o.frequency.exponentialRampToValueAtTime(1046, now + 0.1);
+                    g.gain.setValueAtTime(0.25, now);
+                    g.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    o.start(now);
+                    o.stop(now + 0.25);
+                } else if (type === 'err') {
+                    const o = ctx.createOscillator(),
+                        g = ctx.createGain();
+                    o.connect(g);
+                    g.connect(ctx.destination);
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(150, now);
+                    o.frequency.linearRampToValueAtTime(100, now + 0.15);
+                    g.gain.setValueAtTime(0.25, now);
+                    g.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    o.start(now);
+                    o.stop(now + 0.15);
+                } else if (type === 'done') {
+                    [523, 659, 784, 1046].forEach((f, i) => {
+                        const o = ctx.createOscillator(),
+                            g = ctx.createGain();
+                        o.connect(g);
+                        g.connect(ctx.destination);
+                        o.type = 'sine';
+                        o.frequency.value = f;
+                        g.gain.setValueAtTime(0.2, now + i * 0.1);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.1 + 0.5);
+                        o.start(now + i * 0.1);
+                        o.stop(now + i * 0.1 + 0.5);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        // Полная остановка анимации и викторины HanziWriter 3.5
+        function stopWriter() {
+            if (!writer) return;
+            try { if (typeof writer.cancelQuiz === 'function') writer.cancelQuiz(); } catch (e) {}
+            try { if (typeof writer.pauseAnimation === 'function') writer.pauseAnimation(); } catch (e) {}
+            try {
+                if (writer._renderState && typeof writer._renderState.cancelAll === 'function') {
+                    writer._renderState.cancelAll();
+                }
+            } catch (e) {}
+        }
+
+        let _bundlePromise = null;
+        function loadBundle() {
+            if (!_bundlePromise) {
+                _bundlePromise = new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('GET', 'hanzi-data-bundle.json', true);
+                    xhr.onload = () => {
+                        if (xhr.status === 200 || xhr.status === 0) {
+                            try { resolve(JSON.parse(xhr.responseText)); }
+                            catch (e) { reject(e); }
+                        } else reject(new Error('bundle status ' + xhr.status));
+                    };
+                    xhr.onerror = () => reject(new Error('bundle error'));
+                    xhr.send(null);
+                });
+            }
+            return _bundlePromise;
+        }
+
+        function writerOptions(size, delay) {
+            return {
+                width: size,
+                height: size,
+                padding: 15,
+                showOutline: true,
+                showCharacter: false,
+                strokeAnimationSpeed: 1.2,
+                delayBetweenStrokes: delay,
+                leniency: 1.4,
+                drawingWidth: quizStrokeWidth(),
+                highlightColor: '#c0392b',
+                outlineColor: '#c9b9a3',
+                strokeColor: '#1a1a1a',
+                drawingColor: '#2563eb',
+                showHintAfterMisses: 1,
+                highlightOnComplete: true,
+                // Загружаем данные о чертах из локального бандла — офлайн-режим
+                charDataLoader: (char, onSuccess, onError) => {
+                    loadBundle()
+                        .then(bundle => {
+                            const data = bundle[char];
+                            if (data) onSuccess(data);
+                            else onError(new Error('Character not in bundle: ' + char));
+                        })
+                        .catch(err => onError(err));
+                }
+            };
+        }
+
+        function showFallback(ch, st, lbl, h) {
+            ready = false;
+            status.textContent = st;
+            status.className = 'status error';
+            label.textContent = lbl;
+            hint.textContent = h;
+            hint.style.color = '#8a4a2a';
+            const fb = document.createElement('div');
+            fb.style.cssText =
+                'width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:4rem;color:#8a7a6a;';
+            fb.textContent = ch;
+            hw.appendChild(fb);
+            updateThumbs();
+        }
+
+        function updateThumbs(playing) {
+            thumbs.innerHTML = '';
+            chars.forEach((ch, i) => {
+                const el = document.createElement('div');
+                el.className = 'thumb' + (i === idx ? ' active' : '') + (i === playing ? ' playing' : '');
+                const num = document.createElement('span');
+                num.className = 'num';
+                num.textContent = String(i + 1);
+                const chr = document.createElement('span');
+                chr.className = 'char';
+                chr.textContent = ch;
+                el.appendChild(num);
+                el.appendChild(chr);
+                el.onclick = () => { if (!playingAll) { idx = i; loadChar(ch); } };
+                thumbs.appendChild(el);
+            });
+        }
+
+        // ============================================================
+        // ДОП. ФУНКЦИЯ: ПРОВЕРКА ПОРЯДКА ЧЕРТ (библиотека)
+        // ============================================================
+        function startQuiz(seq) {
+            if (mode !== 'quiz' || !writer || !ready || seq !== loadSeq) return;
+            writer.quiz({
+                leniency: 1.4,
+                drawingWidth: quizStrokeWidth(),
+                showHintAfterMisses: 1,
+                highlightOnComplete: true,
+                onCorrectStroke: function(s) {
+                    if (animating || playingAll || seq !== loadSeq) return;
+                    // strokeNum — индекс только что завершённой черты (начинается с 0)
+                    done = s.strokeNum + 1;
+                    progress.style.width = (done / total * 100) + '%';
+                    playSound('ok');
+                    if (done === total) {
+                        showFloat('🎉 Отлично!');
+                        playSound('done');
+                        hint.textContent = '✅ Готово! Нажмите "дальше"';
+                        hint.style.color = '#4a6a4a';
+                    } else {
+                        hint.textContent = `✍️ Черта ${done} из ${total} — верно!`;
+                        hint.style.color = '#4a6a4a';
+                    }
+                },
+                onMistake: function() {
+                    if (animating || playingAll || seq !== loadSeq) return;
+                    playSound('err');
+                    wrap.classList.add('shake');
+                    setTimeout(() => wrap.classList.remove('shake'), 400);
+                    hint.textContent = '⚠️ Ошибка! Смотрите красную подсказку';
+                    hint.style.color = '#8a4a2a';
+                },
+                onComplete: function() {}
+            });
+        }
+
+        // ============================================================
+        // ПЕРЕКЛЮЧЕНИЕ РЕЖИМА
+        // ============================================================
+        function setMode(next) {
+            if (mode === next) return;
+            mode = next;
+            document.body.classList.toggle('mode-free', mode === 'free');
+            document.body.classList.toggle('mode-quiz', mode === 'quiz');
+            overlay.classList.toggle('quiz-mode', mode === 'quiz');
+            modeFreeBtn.classList.toggle('active', mode === 'free');
+            modeQuizBtn.classList.toggle('active', mode === 'quiz');
+            clearDraw();
+            if (chars[idx]) {
+                loadChar(chars[idx]);
+            } else {
+                hint.textContent = mode === 'free'
+                    ? '✍️ Смотрите анимацию и рисуйте пальцем'
+                    : '✅ Введите иероглифы для проверки черт';
+            }
+        }
+
+        // ============================================================
+        // ЗАГРУЗКА ИЕРОГЛИФА
+        // ============================================================
+        function loadChar(ch, skipQuiz) {
+            if (!ch) {
+                ch = '人';
+                input.value = '人';
+            }
+            const seq = ++loadSeq;
+            stopWriter();
+            clearDraw();
+            writer = null;
+            ready = false;
+            animating = false;
+            done = 0;
+            label.textContent = `${ch} · загрузка...`;
+            status.textContent = '⏳';
+            status.className = 'status';
+            hint.textContent = '⏳ Загрузка...';
+            hint.style.color = '#7a6f65';
+            progress.style.width = '0%';
+            hw.innerHTML = '';
+            ghostChar.textContent = ch;
+
+            const size = charSize();
+            lastSize = size;
+            initDraw();
+            const delay = parseInt(speed.value) || 600;
+
+            return new Promise(resolve => {
+                try {
+                    const current = HanziWriter.create('hw', ch, writerOptions(size, delay));
+                    writer = current;
+
+                    current.getCharacterData()
+                        .then(function(data) {
+                            if (seq !== loadSeq) { resolve(); return; }
+                            total = data.strokes.length;
+                            ready = true;
+                            status.textContent = `✍️ ${total} штрихов`;
+                            label.textContent = `${ch} · ${total} штр.`;
+                            hint.textContent = skipQuiz
+                                ? '🎬 Показ порядка черт...'
+                                : (mode === 'free'
+                                    ? '✍️ Смотрите анимацию и рисуйте пальцем'
+                                    : '✅ Обводите по порядку черт');
+                            hint.style.color = '#7a6f65';
+                            updateThumbs();
+                            if (skipQuiz) {
+                                speak(ch);
+                            } else if (mode === 'quiz') {
+                                startQuiz(seq);
+                            }
+                            resolve();
+                        })
+                        .catch(function() {
+                            if (seq !== loadSeq) { resolve(); return; }
+                            showFallback(ch, '❌ нет данных', `${ch} · нет данных`,
+                                '❌ Hanzi Writer не поддерживает этот иероглиф');
+                            resolve();
+                        });
+                } catch (e) {
+                    showFallback(ch, '❌ ошибка', `${ch} · ошибка`, '❌ Ошибка загрузки');
+                    resolve();
+                }
+            });
+        }
+
+        // ============================================================
+        // ДЕЙСТВИЯ
+        // ============================================================
+        function animateChar() {
+            if (!writer || !ready) { showFloat('⏳ Подождите...'); return; }
+            if (animating) return;
+            if (playingAll) { showFloat('⏹️ Сначала остановите "все"'); return; }
+            const seq = loadSeq;
+            animating = true;
+            done = 0;
+            progress.style.width = '0%';
+            hint.textContent = '🎬 Анимация...';
+            hint.style.color = '#8a4a2a';
+            speak(chars[idx]);
+            writer.animateCharacter({
+                onComplete: function() {
+                    setTimeout(() => {
+                        if (seq !== loadSeq) return;
+                        animating = false;
+                        showFloat('🔄 Теперь рисуйте сами');
+                        hint.textContent = mode === 'free'
+                            ? '✍️ Рисуйте пальцем по порядку черт'
+                            : '✍️ Обводите по порядку черт';
+                        hint.style.color = '#7a6f65';
+                        // animateCharacter внутри отменяет викторину — в режиме проверки запускаем снова
+                        if (mode === 'quiz') startQuiz(seq);
+                    }, 400);
+                }
+            });
+        }
+
+        function speakCurrent() {
+            if (chars[idx]) {
+                speak(chars[idx]);
+                showFloat(`🔊 ${chars[idx]}`);
+            }
+        }
+
+        function resetChar() {
+            if (playingAll) stopAll(false);
+            if (!chars[idx]) { showFloat('⚠️ Введите иероглифы'); return; }
+            stopWriter();
+            animating = false;
+            clearDraw();
+            loadChar(chars[idx]);
+            showFloat('⟲ Сброс');
+        }
+
+        function nextChar() {
+            if (playingAll) { showFloat('⏹️ Сначала остановите "все"'); return; }
+            if (chars.length === 0) {
+                input.value = '人';
+                chars = ['人'];
+                idx = 0;
+            }
+            idx = (idx + 1) % chars.length;
+            loadChar(chars[idx]);
+            showFloat(`📖 ${chars[idx]}`);
+            updateThumbs();
+        }
+
+        // ============================================================
+        // ВСЕ ИЕРОГЛИФЫ
+        // ============================================================
+        async function playAll() {
+            if (playingAll) { stopAll(); return; }
+            if (chars.length === 0) {
+                input.value = '人';
+                chars = ['人'];
+                idx = 0;
+            }
+
+            playingAll = true;
+            allBtn.textContent = '⏹️ стоп';
+            allBtn.className = 'btn btn-stop';
+
+            for (let i = 0; i < chars.length; i++) {
+                if (!playingAll) break;
+                idx = i;
+                const ch = chars[i];
+                updateThumbs(i);
+
+                await Promise.race([
+                    loadChar(ch, true),
+                    new Promise(r => setTimeout(r, 3000))
+                ]);
+                if (!playingAll) break;
+
+                const w = writer;
+                const seq = loadSeq;
+                if (w && ready) {
+                    await new Promise(resolve => {
+                        animating = true;
+                        w.animateCharacter({
+                            onComplete: () => {
+                                animating = false;
+                                setTimeout(resolve, 200);
+                            }
+                        });
+                    });
+                }
+                if (!playingAll || seq !== loadSeq) break;
+
+                await new Promise(r => setTimeout(r, parseInt(speed.value) * 0.3 + 200));
+            }
+
+            if (playingAll) {
+                playingAll = false;
+                allBtn.textContent = '🎬 все';
+                allBtn.className = 'btn btn-all';
+                loadChar(chars[idx]);
+                showFloat('🎉 Все иероглифы показаны!');
+                updateThumbs();
+            }
+        }
+
+        function stopAll(notify = true) {
+            playingAll = false;
+            allBtn.textContent = '🎬 все';
+            allBtn.className = 'btn btn-all';
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            stopWriter();
+            animating = false;
+            clearDraw();
+            if (chars[idx]) loadChar(chars[idx]);
+            updateThumbs();
+            if (notify) showFloat('⏹️ Остановлено');
+        }
+
+        // ============================================================
+        // ОБРАБОТЧИКИ
+        // ============================================================
+        renderBtn.onclick = function() {
+            if (playingAll) stopAll(false);
+            const text = input.value.replace(/\s+/g, '');
+            if (text === '') {
+                showFloat('⚠️ Введите иероглифы');
+                return;
+            }
+            input.value = text;
+            chars = Array.from(text);
+            idx = 0;
+            loadChar(chars[0]);
+            showFloat(`📖 ${chars[0]}`);
+            updateThumbs();
+        };
+
+        input.onkeydown = function(e) { if (e.key === 'Enter') renderBtn.click(); };
+
+        speed.oninput = function() {
+            speedVal.textContent = this.value;
+            if (writer && writer._options) writer._options.delayBetweenStrokes = parseInt(this.value) || 600;
+        };
+        thickness.oninput = function() {
+            thicknessVal.textContent = parseFloat(this.value) + '%';
+            if (writer && writer._options) writer._options.drawingWidth = quizStrokeWidth();
+        };
+        stdBtn.onclick = function() {
+            thickness.value = String(DEFAULT_THICKNESS_PCT);
+            thickness.oninput();
+            showFloat('✏️ По размеру иероглифа');
+        };
+
+        modeFreeBtn.onclick = () => setMode('free');
+        modeQuizBtn.onclick = () => setMode('quiz');
+        animBtn.onclick = animateChar;
+                allBtn.onclick = playAll;
+        resetBtn.onclick = resetChar;
+        nextBtn.onclick = nextChar;
+
+        // ============================================================
+        // СТАРТ
+        // ============================================================
+        // Поле ввода пустое, пользователь сам вводит иероглифы
+        chars = [];
+        idx = 0;
+        // Показываем подсказку вместо загрузки образца
+        hw.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:#8a7a6a;text-align:center;padding:1rem;">Введите иероглифы<br>и нажмите ✍️</div>';
+        ghostChar.textContent = '';
+        label.textContent = 'Введите иероглифы';
+        status.textContent = '✍️';
+        hint.textContent = '✍️ Смотрите анимацию и рисуйте пальцем';
+        updateThumbs();
+        initDraw();
+
+        let resizeTimer;
+        window.onresize = function() {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                const size = charSize();
+                if (size !== lastSize) {
+                    if (writer && !animating && !playingAll && chars.length > 0) {
+                        loadChar(chars[idx]);
+                    } else {
+                        initDraw();
+                    }
+                }
+            }, 300);
+        };
+
+        // ============================================================
+        // ВСТРОЕННАЯ ИНСТРУКЦИЯ И УСТАНОВКА (PWA)
+        // ============================================================
+        const helpModal = $('helpModal');
+        const helpBtn = $('helpBtn');
+        const closeHelpBtn = $('closeHelpBtn');
+        const tabs = Array.from(document.querySelectorAll('.tab'));
+        const panels = Array.from(document.querySelectorAll('.tab-panel'));
+
+        function selectTab(name) {
+            tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+            panels.forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+            $('helpBody').scrollTop = 0;
+        }
+
+        function openHelp(tabName) {
+            helpModal.classList.add('open');
+            selectTab(tabName || 'android');
+        }
+
+        function closeHelp() {
+            helpModal.classList.remove('open');
+        }
+
+        helpBtn.onclick = () => openHelp();
+        closeHelpBtn.onclick = closeHelp;
+        helpModal.addEventListener('click', e => {
+            if (e.target === helpModal) closeHelp();
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && helpModal.classList.contains('open')) closeHelp();
+        });
+        tabs.forEach(t => t.onclick = () => selectTab(t.dataset.tab));
+
+        // Открываем инструкцию по ярлыку меню («?help=1»)
+        if (new URLSearchParams(location.search).get('help') === '1') {
+            openHelp();
+        }
+
+        // Регистрация Service Worker: офлайн-режим и установка на Android
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(err => {
+                    console.warn('Service Worker не зарегистрирован:', err);
+                });
+            });
+        }
+
+        console.log('✅ Каллиграфия загружена!');
+        console.log('🖌️ Синий маркер + черты с подсказками');
+        console.log('🎬 Кнопка "все" — анимация всех иероглифов');
+    </script>
+</body>
+</html>

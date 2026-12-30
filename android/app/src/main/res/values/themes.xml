@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Hanzi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#fcf8f0</item>
+        <item name="android:navigationBarColor">#fcf8f0</item>
+    </style>
+</resources>

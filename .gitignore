@@ -1,0 +1,10 @@
+# Android build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+.DS_Store
+# Local data cache (bundle is committed in assets; source JSON cache not needed)
+/tmp/

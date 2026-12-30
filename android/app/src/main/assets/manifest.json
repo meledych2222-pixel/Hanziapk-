@@ -1,0 +1,51 @@
+{
+  "id": "./",
+  "name": "Каллиграфия — тренажёр иероглифов",
+  "short_name": "Каллиграфия",
+  "description": "Тренажёр китайской каллиграфии: порядок черт, обводка пальцем, анимация и озвучка иероглифов. Работает без интернета.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "theme_color": "#1a1512",
+  "background_color": "#1a1512",
+  "lang": "ru",
+  "dir": "ltr",
+  "categories": ["education", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Инструкция",
+      "short_name": "Инструкция",
+      "description": "Как пользоваться приложением и как установить его на телефон",
+      "url": "./?help=1",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
